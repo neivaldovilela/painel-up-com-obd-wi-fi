@@ -1,0 +1,13 @@
+# viagens e dados do carro: pessoais, não publicar
+*.db
+*.db-journal
+*.csv
+relatorio-central*.txt
+
+# gerados e locais
+__pycache__/
+*.pyc
+.venv/
+venv/
+.env*
+*.zip

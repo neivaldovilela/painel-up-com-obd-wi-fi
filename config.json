@@ -1,0 +1,10 @@
+{
+  "combustivel": "gasolina",
+  "cilindrada_litros": 0.999,
+  "eficiencia_volumetrica": 0.85,
+  "fator_calibracao": 1.0,
+  "preco_litro": 6.00,
+  "tanque_litros": 50,
+  "porta_obd": "socket://192.168.0.10:35000",
+  "porta_web": 8000
+}
