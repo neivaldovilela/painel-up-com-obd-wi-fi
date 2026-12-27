@@ -2,6 +2,8 @@
 
 Painel de velocidade, consumo, viagens e falhas. Funciona com um simulador ou, depois, com um adaptador OBD.
 
+Para usar sem notebook, com uma placa ESP32 e o celular, veja `esp32/LEIA-ME.md`.
+
 ## Testar com o simulador
 
 1. Instale o Python 3.9 ou mais novo (python.org). No Windows, marque "Add Python to PATH".

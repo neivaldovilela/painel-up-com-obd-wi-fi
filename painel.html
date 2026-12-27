@@ -43,7 +43,9 @@ nav button[aria-pressed=true]{box-shadow:inset 0 -2px 0 var(--ciano),0 8px 14px 
 .trilho .cheio{background:var(--cor);box-shadow:0 0 12px var(--cor);transition:left .95s linear,width .95s linear}.trilho .marca{width:4px;top:-5px;bottom:-5px;margin-left:-2px;background:#fff;box-shadow:0 0 10px 2px var(--cor);transition:left .95s linear}
 .med .pe{color:var(--t2);font-size:13px;min-height:18px}.med.fora{--cor:var(--aviso)!important}.med.fora .pe{color:var(--aviso)}
 @media(max-width:1060px){.cluster{grid-template-columns:1fr 1fr;gap:20px 32px;align-items:start}#meio{grid-column:1/-1;grid-row:1;max-width:460px;width:100%;margin:auto}}
-@media(max-width:600px){.cluster{gap:20px 18px}.meds{grid-template-columns:1fr}}
+@media(max-width:600px){nav{gap:0;justify-content:space-between}nav button{padding:10px 5px;font-size:14px}.cluster{gap:20px 18px}.meds{grid-template-columns:1fr}}
+.campos{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin-top:14px}.campos label{color:var(--t2);font-size:14px}.campos input,.campos select{display:block;width:100%;margin-top:4px;font:inherit;font-size:16px;color:var(--t1);background:var(--sup);border:1px solid var(--eixo);border-radius:8px;padding:10px 12px}
+#redes{margin-top:10px}.marcar{display:flex;gap:10px;align-items:center;margin-top:18px}.marcar input{width:20px;height:20px;accent-color:var(--s1)}.principal{border-color:var(--ciano);padding:11px 20px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body><main>
 <header><h1>Painel do Up</h1><span class="selo" id="estado">Conectando</span><span class="selo" id="origem" hidden style="--cor:var(--aviso)">Dados simulados, não são do seu carro</span><button id="cheia">Tela cheia</button></header>
@@ -74,6 +76,18 @@ nav button[aria-pressed=true]{box-shadow:inset 0 -2px 0 var(--ciano),0 8px 14px 
 <div class="cartao" style="margin-top:10px"><p style="margin:0 0 10px"><label>Outro sensor: <select id="selDet"></select></label></p><div class="graf" id="gDetS"></div></div>
 <p><a id="csv">Baixar os dados principais (CSV)</a> · <a id="csvS">Baixar todos os sensores (CSV)</a></p></div>
 <div class="cartao rolagem"><table><thead><tr><th>Início</th><th>Duração</th><th>km</th><th>Litros</th><th>km/L</th><th>Custo</th><th>Freadas</th><th>Acelerações</th><th>Nota</th><th></th></tr></thead><tbody id="tab"></tbody></table></div></section>
+<section id="s-ajustes" hidden>
+<div class="cartao alerta" id="trocaSenha" hidden><strong>Troque a senha do painel. </strong>A senha inicial é conhecida, e quem entrar na rede vê suas viagens e o chassi.</div>
+<form id="fAj" autocomplete="off">
+<h2>Adaptador OBD</h2><button type="button" id="bRedes">Procurar redes</button><div class="linhas" id="redes"></div>
+<div class="campos"><label>Rede do adaptador<input name="obd_rede" maxlength="32" autocapitalize="off"></label><label>Senha do adaptador<input name="obd_senha" type="password" maxlength="63" autocomplete="new-password"></label>
+<label>Endereço<input name="obd_ip" inputmode="decimal"></label><label>Porta<input name="obd_porta" inputmode="numeric"></label></div>
+<h2>Combustível</h2><div class="campos"><label>Tipo<select name="combustivel"><option value="gasolina">Gasolina</option><option value="etanol">Etanol</option></select></label><label>Preço do litro (R$)<input name="preco_litro" inputmode="decimal"></label>
+<label>Tanque (litros)<input name="tanque_litros" inputmode="decimal"></label><label>Fator de calibração<input name="fator_calibracao" inputmode="decimal"></label></div>
+<p class="nota">O tipo só é usado se a central não informar o teor de etanol. Fator: litros da bomba divididos pelos litros do painel no mesmo período.</p>
+<h2>Painel</h2><div class="campos"><label>Nova senha do Wi-Fi "Painel do Up"<input name="ap_senha" type="password" maxlength="63" autocomplete="new-password" placeholder="Vazio mantém a atual"></label></div>
+<label class="marcar"><input type="checkbox" name="demo"> Modo demonstração: mostra dados inventados, sem o carro</label>
+<p><button class="principal">Salvar e reiniciar</button></p><p id="msgAj" role="status"></p></form></section>
 </main><script>
 const $=i=>document.getElementById(i),NS='http://www.w3.org/2000/svg';
 const n=(v,c=0)=>v==null?'–':v.toLocaleString('pt-BR',{minimumFractionDigits:c,maximumFractionDigits:c});
@@ -219,15 +233,31 @@ $('cheia').onclick=()=>document.fullscreenElement?document.exitFullscreen():docu
 document.addEventListener('fullscreenchange',()=>{$('cheia').textContent=document.fullscreenElement?'Sair da tela cheia':'Tela cheia'});
 const vazio=x=>[el('p',x,'vazio')];
 async function agora(){try{
-  const r=await(await fetch('/api/agora')).json(),l=r.leitura||{},v=r.viagem,lig=l.rpm>=400;
-  $('origem').hidden=!r.simulado;selo(!r.leitura?'Sem comunicação com o carro':lig?'Motor ligado':'Motor desligado',lig?'var(--bom)':'var(--eixo)');
+  const r=await(await fetch('/api/agora',{signal:AbortSignal.timeout?.(8000)})).json();if(r.aparelho)daPlaca(r);const l=r.leitura||{},v=r.viagem,lig=l.rpm>=400;
+  $('origem').hidden=!r.simulado;selo(!r.leitura?SITUACAO[r.aparelho?.situacao]||'Sem comunicação com o carro':lig?'Motor ligado':'Motor desligado',lig?'var(--bom)':'var(--eixo)');
   $('alertas').replaceChildren(...r.alertas.map(([n,x])=>{const d=el('div',null,'cartao alerta '+n);d.append(el('strong',n=='critico'?'Atenção: ':'Aviso: '),x);return d}));
   if(aba=='sensores')await sensores();if(aba=='diagnostico')await diagnostico();
   if(aba=='agora')await cluster(l,v,lig,r.autonomia);
   blocos('atual',[['Distância',n(v?.km,1),'km'],['Duração',v?dur(v.fim-v.inicio):'–'],['Média',n(v?.km_l,1),'km/L'],['Gasto estimado',rs(v?.custo)],['Parado com motor ligado',v?dur(v.parado_s):'–'],['Nota de direção',n(v?.nota),'de 100']]);
   if(aba=='agora')par('gAtual',r.serie,false);
   if(idAtual!==(v?.id??null)){idAtual=v?.id??null;if(aba=='viagens')historico()}
-}catch(e){selo('Programa parado. Abra o app.py de novo','var(--critico)');cluster({},null,false,null)}}
+}catch(e){selo(placa?'Sem conexão com a placa. Confira o Wi-Fi do celular':'Programa parado. Abra o app.py de novo','var(--critico)');cluster({},null,false,null)}}
+// só no ESP32: hora, situação da conexão e aba de ajustes
+const SITUACAO={configurar:'Escolha a rede do adaptador em Ajustes',wifi:'Procurando o Wi-Fi do adaptador',adaptador:'O adaptador não responde',carro:'A central não responde. Ligue a ignição'};
+let placa=null;
+const mandar=(u,c)=>fetch(u,{method:'POST',headers:{'X-Painel':'1','Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams(c)});
+function daPlaca(r){if(!r.aparelho.hora_certa)mandar('/api/hora',{ts:Date.now()/1000}).catch(()=>{});
+  if(!placa){aba_('ajustes','Ajustes');placa=r.aparelho;if(location.hash=='#ajustes')troca()}placa=r.aparelho;$('trocaSenha').hidden=!placa.senha_padrao}
+async function ajustes(){const c=await(await fetch('/api/ajustes')).json(),f=$('fAj').elements;
+  for(const k of['obd_rede','obd_ip','obd_porta','combustivel','preco_litro','tanque_litros','fator_calibracao'])f[k].value=typeof c[k]=='number'?String(c[k]).replace('.',','):c[k];
+  f.demo.checked=c.demo;f.obd_senha.value=f.ap_senha.value='';f.obd_senha.placeholder=c.tem_obd_senha?'Já guardada':'Vazio se a rede for aberta';$('msgAj').textContent=''}
+$('bRedes').onclick=async()=>{const b=$('bRedes'),L=$('redes');b.disabled=true;b.textContent='Procurando';L.replaceChildren();let r={};
+  for(let i=0;i<15&&!r.pronto;i++){try{r=await(await fetch('/api/redes')).json()}catch{}if(!r.pronto)await new Promise(x=>setTimeout(x,1000))}
+  b.disabled=false;b.textContent='Procurar redes';const N=[...new Map((r.redes||[]).filter(x=>x[0]).sort((a,b)=>a[1]-b[1]).map(x=>[x[0],x])).values()].reverse();
+  L.replaceChildren(...(N.length?N.map(([nome,,livre])=>{const x=el('button',nome+(livre?'':' (com senha)'));x.type='button';x.onclick=()=>{const f=$('fAj').elements;f.obd_rede.value=nome;livre_=livre;f.obd_senha.value='';(livre?f.obd_ip:f.obd_senha).focus()};return x}):vazio('Nenhuma rede encontrada. Confira se o adaptador está encaixado e aceso.')))};
+let livre_=false;$('fAj').elements.obd_rede.oninput=()=>{livre_=false};
+$('fAj').onsubmit=async e=>{e.preventDefault();const f=e.target,d=Object.fromEntries(new FormData(f));d.demo=f.elements.demo.checked?'1':'0';d.obd_aberta=livre_&&!d.obd_senha?'1':'0';
+  const m=$('msgAj');m.textContent='Salvando';try{const r=await mandar('/api/ajustes',d);m.textContent=r.ok?'Salvo. A placa está reiniciando.'+(d.ap_senha?' Conecte o celular de novo com a senha nova.':' Se o celular sair da rede, conecte de novo em "Painel do Up".'):(await r.json()).erro}catch{m.textContent='Não deu para salvar. Confira se o celular está na rede "Painel do Up".'}};
 const num=(s,v)=>v==null?'–':typeof v=='string'?v:n(v,s.casas)+(s.unidade?' '+s.unidade:'');
 let sel='temp_motor',linhas={};
 async function sensores(){const L=await(await fetch('/api/sensores')).json(),t=$('tabSens');$('semSens').hidden=!!L.length;
@@ -251,12 +281,13 @@ async function historico(){let v;try{v=await(await fetch('/api/viagens?dias='+di
   grafico($('gHist'),f.map(x=>({x:x.inicio,y:x.km_l,v:x})),{barras:1,nome:'Consumo médio por viagem',un:'km/L',cor:'var(--s1)',min:10,vazio:'Nenhuma viagem concluída neste período.',eixo:t=>new Date(t*1000).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'}),dica:p=>`${data(p.x)}, ${n(p.v.km,1)} km`,abrir:p=>abrir(p.v)});
   $('tab').replaceChildren(...f.slice().reverse().map(x=>{const tr=el('tr');[data(x.inicio),dur(x.fim-x.inicio),n(x.km,1),n(x.litros,2),n(x.km_l,1),rs(x.custo),x.freadas,x.aceleracoes,x.nota].forEach(t=>tr.append(el('td',t)));const b=el('button','Ver');b.setAttribute('aria-label','Ver viagem de '+data(x.inicio));b.onclick=()=>abrir(x);const td=el('td');td.append(b);tr.append(td);return tr}))}
 let det;
-async function abrir(x){det=await(await fetch('/api/viagem?id='+x.id)).json();$('detalhe').hidden=false;$('detTit').textContent=`Viagem de ${data(x.inicio)}, ${n(x.km,1)} km`;$('csv').href='/api/viagem.csv?id='+x.id;$('csvS').href='/api/sensores.csv?id='+x.id;
+async function abrir(x){det=await(await fetch('/api/viagem?id='+x.id)).json();$('detalhe').hidden=false;$('detTit').textContent=`Viagem de ${data(x.inicio)}, ${n(x.km,1)} km${x.sem_detalhe?' (gráficos apagados para liberar espaço)':''}`;$('csv').href='/api/viagem.csv?id='+x.id;$('csvS').href='/api/sensores.csv?id='+x.id;
   const antes=$('selDet').value;$('selDet').replaceChildren(...det.sensores.map(s=>{const o=el('option',s.nome);o.value=s.chave;return o}));if(det.sensores.some(s=>s.chave==antes))$('selDet').value=antes;desenhaDet();$('detTit').focus({preventScroll:true});$('detalhe').scrollIntoView({behavior:'smooth'})}
 async function desenhaDet(){if(!det||aba!='viagens')return;par('gDet',det.serie,false);const s=det.sensores.find(s=>s.chave==$('selDet').value);grafS($('gDetS'),s?await(await fetch(`/api/sensor?id=${det.viagem.id}&sensor=${s.chave}`)).json():[],s||{})}
 $('selDet').onchange=desenhaDet;
-[['agora','Agora'],['sensores','Sensores'],['diagnostico','Diagnóstico'],['viagens','Viagens']].forEach(([k,x])=>{const b=el('button',x);b.dataset.k=k;b.onclick=()=>{location.hash=k};$('abas').append(b)});
-function troca(){const k=location.hash.slice(1);aba=$('s-'+k)?k:'agora';for(const b of $('abas').children){b.setAttribute('aria-pressed',b.dataset.k==aba);$('s-'+b.dataset.k).hidden=b.dataset.k!=aba}if(aba=='viagens'){historico();desenhaDet()}else agora()}
+function aba_(k,x){const b=el('button',x);b.dataset.k=k;b.onclick=()=>{location.hash=k};$('abas').append(b)}
+[['agora','Agora'],['sensores','Sensores'],['diagnostico','Diagnóstico'],['viagens','Viagens']].forEach(x=>aba_(...x));
+function troca(){const k=location.hash.slice(1);aba=$('s-'+k)&&(k!='ajustes'||placa)?k:'agora';if(aba=='ajustes')ajustes().catch(()=>{});for(const b of $('abas').children){b.setAttribute('aria-pressed',b.dataset.k==aba);$('s-'+b.dataset.k).hidden=b.dataset.k!=aba}if(aba=='viagens'){historico();desenhaDet()}else agora()}
 addEventListener('hashchange',troca);
 [[7,'7 dias'],[30,'30 dias'],[0,'Tudo']].forEach(([d,t])=>{const b=el('button',t);b.setAttribute('aria-pressed',d==dias);b.onclick=()=>{dias=d;[...$('filtro').children].forEach(c=>c.setAttribute('aria-pressed',c==b));historico()};$('filtro').append(b)});
 addEventListener('resize',()=>{historico();desenhaDet()});
